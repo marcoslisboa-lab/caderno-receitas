@@ -235,11 +235,11 @@
     .modal-header h2 { font-size: 1.15rem; }
     .close-btn { background: var(--surface-alt); border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; flex-shrink: 0; }
 
-    /* Form */
+    /* Form & Rich Text Editor */
     .form-row { display: grid; grid-template-columns: 1fr 130px; gap: 10px; }
     .field { margin-bottom: 14px; }
     .field label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
-    .field input, .field select, .field textarea {
+    .field input, .field select {
       width: 100%;
       padding: 11px 13px;
       border: 1px solid var(--border);
@@ -247,7 +247,48 @@
       font-size: 0.96rem;
       background: var(--bg);
     }
-    .field textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+
+    .rich-editor-wrap {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--bg);
+      overflow: hidden;
+    }
+    .rich-toolbar {
+      display: flex;
+      gap: 6px;
+      padding: 7px 10px;
+      background: var(--surface-alt);
+      border-bottom: 1px solid var(--border);
+      align-items: center;
+    }
+    .fmt-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 11px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      color: var(--text);
+      min-width: 34px;
+    }
+    .fmt-btn:active { background: var(--primary); color: #fff; }
+    .rich-area {
+      min-height: 130px;
+      max-height: 280px;
+      overflow-y: auto;
+      padding: 12px 13px;
+      font-size: 0.96rem;
+      line-height: 1.5;
+      outline: none;
+      color: var(--text);
+    }
+    .rich-area:empty::before {
+      content: attr(data-placeholder);
+      color: #a8a29e;
+      pointer-events: none;
+    }
+    .rich-area ul { padding-left: 20px; margin: 4px 0; }
 
     .radio-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .radio-card {
@@ -383,10 +424,11 @@
       padding: 15px;
       border-radius: 12px;
       margin-top: 14px;
-      white-space: pre-wrap;
-      line-height: 1.55;
+      line-height: 1.6;
       font-size: 0.96rem;
+      word-break: break-word;
     }
+    .notes-box ul { padding-left: 20px; margin: 6px 0; }
     .viewer-footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
     .btn-secondary { flex: 1; min-width: 110px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; cursor: pointer; }
     .btn-print { flex: 1; min-width: 130px; padding: 12px; border-radius: 10px; border: 1px solid #fed7aa; background: #fff7ed; color: #9a3412; font-weight: 700; cursor: pointer; }
@@ -407,53 +449,6 @@
 
     .loader { text-align: center; padding: 40px 20px; color: var(--text-muted); }
     .empty-state { text-align: center; padding: 50px 20px; color: var(--text-muted); }
-
-    /* ==========================================
-       FOLHA DE IMPRESSÃO A4 (OCULTA NA TELA)
-       ========================================== */
-    #printSheet { display: none; }
-
-    @media print {
-      body * { visibility: hidden; }
-      body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
-      #printSheet, #printSheet * { visibility: visible; }
-      #printSheet {
-        display: block !important;
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        padding: 12mm 15mm;
-        color: #111;
-        background: #fff;
-      }
-      .ps-header {
-        border-bottom: 2px solid #7c2d12;
-        padding-bottom: 8px;
-        margin-bottom: 14px;
-        display: flex;
-        justify-content: space-between;
-        align-items: flex-end;
-      }
-      .ps-meta { font-size: 9.5pt; font-weight: 700; color: #7c2d12; text-transform: uppercase; margin-bottom: 4px; }
-      .ps-title { font-size: 20pt; font-weight: 800; color: #000; line-height: 1.15; }
-      .ps-notes {
-        font-size: 11.5pt;
-        line-height: 1.6;
-        white-space: pre-wrap;
-        margin-bottom: 16px;
-        font-family: Georgia, "Times New Roman", serif;
-      }
-      .ps-images { display: flex; flex-direction: column; gap: 14px; }
-      .ps-images img {
-        max-width: 100%;
-        max-height: 235mm;
-        object-fit: contain;
-        border: 1px solid #ddd;
-        border-radius: 4px;
-        page-break-inside: avoid;
-      }
-    }
   </style>
 </head>
 <body>
@@ -561,7 +556,15 @@
 
     <div class="field">
       <label>Texto Transcrito / Ingredientes & Modo de Preparo (Opcional)</label>
-      <textarea id="recNotes" placeholder="Cole aqui o texto transcrito via Google Lens/Gemini ou suas anotações para busca e impressão..."></textarea>
+      <div class="rich-editor-wrap">
+        <div class="rich-toolbar">
+          <button type="button" class="fmt-btn" onmousedown="event.preventDefault(); window.execFmt('bold')" title="Negrito"><strong>B</strong></button>
+          <button type="button" class="fmt-btn" onmousedown="event.preventDefault(); window.execFmt('italic')" title="Itálico"><em>I</em></button>
+          <button type="button" class="fmt-btn" onmousedown="event.preventDefault(); window.execFmt('insertUnorderedList')" title="Lista com marcadores">• Lista</button>
+          <span style="font-size:0.72rem; color:var(--text-muted); margin-left:auto;">Aceita *negrito* e _itálico_</span>
+        </div>
+        <div id="recNotesEditor" class="rich-area" contenteditable="true" data-placeholder="Digite ou cole o texto da receita aqui. Selecione palavras e clique em B ou I para destacar..."></div>
+      </div>
     </div>
 
     <button class="btn-primary" id="saveBtn" onclick="saveRecipe()">Salvar no Caderno</button>
@@ -647,9 +650,6 @@
   </div>
 </div>
 
-<!-- Área dedicada à Impressão A4 -->
-<div id="printSheet"></div>
-
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
   import { getDatabase, ref, onValue, set, get, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
@@ -720,13 +720,33 @@
   let editingId = null;
   let currentZoom = 1;
   let wakeLock = null;
-  let viewingRecipe = null; // { meta, pages }
+  let viewingRecipe = null;
 
   const categoriesList = [
     "Todas", "Pães & Fermentação", "Massas & Tortas", "Salgados & Lanches",
     "Carnes & Aves", "Molhos & Temperos", "Bolos & Cucas",
     "Doces & Sobremesas", "Biscoitos & Quitandas", "Outros"
   ];
+
+  // Utilitários de Formatação Rica (Negrito / Itálico / Lista)
+  window.execFmt = (cmd) => {
+    document.getElementById("recNotesEditor").focus();
+    document.execCommand(cmd, false, null);
+  };
+
+  function sanitizeAndFormatNotes(rawHtml) {
+    if (!rawHtml) return "";
+    // Remove tags inseguras mantendo apenas formatação básica
+    const temp = document.createElement("div");
+    temp.innerHTML = rawHtml;
+    temp.querySelectorAll("script, style, iframe, object").forEach(el => el.remove());
+
+    let clean = temp.innerHTML;
+    // Suporte também para *negrito* e _itálico_ estilo WhatsApp/Markdown
+    clean = clean.replace(/\*([^*\n]+)\*/g, "<strong>$1</strong>");
+    clean = clean.replace(/(^|[\s>])_([^_\n]+)_/g, "$1<em>$2</em>");
+    return clean;
+  }
 
   function renderCategories() {
     const bar = document.getElementById("categoryBar");
@@ -788,11 +808,12 @@
       const matchSide = selectedSide === "Todos" || rSide === selectedSide;
       const matchCat = selectedCategory === "Todas" || r.category === selectedCategory;
       const numStr = r.bookNumber ? String(r.bookNumber) : "";
+      const plainNotes = (r.notes || "").replace(/<[^>]*>/g, " ").toLowerCase();
       const matchText = !query ||
         (r.title || "").toLowerCase().includes(query) ||
         numStr === query ||
         ("#" + numStr) === query ||
-        (r.notes || "").toLowerCase().includes(query) ||
+        plainNotes.includes(query) ||
         (r.category || "").toLowerCase().includes(query);
       return matchSide && matchCat && matchText;
     });
@@ -1133,7 +1154,7 @@
     document.getElementById("formTitle").textContent = "Nova Receita Manuscrita";
     document.getElementById("recTitle").value = "";
     document.getElementById("recNumber").value = "";
-    document.getElementById("recNotes").value = "";
+    document.getElementById("recNotesEditor").innerHTML = "";
     window.setBookSide(selectedSide === "Doce" ? "Doce" : "Salgado");
     renderDraftPages();
     document.getElementById("formModal").classList.add("open");
@@ -1154,7 +1175,9 @@
       const bookNumberRaw = document.getElementById("recNumber").value.trim();
       const bookNumber = bookNumberRaw ? Number(bookNumberRaw) : null;
       const category = document.getElementById("recCategory").value;
-      const notes = document.getElementById("recNotes").value.trim();
+      const editorEl = document.getElementById("recNotesEditor");
+      const hasText = editorEl.textContent.trim().length > 0;
+      const notes = hasText ? sanitizeAndFormatNotes(editorEl.innerHTML) : "";
       const pagesData = draftPages.map(p => p.fullWebp);
       const thumb = draftPages.length > 0 ? draftPages[0].thumbWebp : null;
 
@@ -1198,7 +1221,7 @@
     const notesEl = document.getElementById("viewNotes");
     if (meta.notes) {
       notesEl.style.display = "block";
-      notesEl.textContent = meta.notes;
+      notesEl.innerHTML = sanitizeAndFormatNotes(meta.notes);
     } else {
       notesEl.style.display = "none";
     }
@@ -1240,34 +1263,64 @@
     document.getElementById("printOptionsBox").classList.toggle("open");
   };
 
-  // Monta Ficha A4 e chama impressão do navegador
+  // Impressão / PDF em janela limpa (funciona no PC, Android e PWA)
   window.printRecipeSheet = (mode) => {
     if (!viewingRecipe) return;
     const { meta, pages } = viewingRecipe;
-    const sheet = document.getElementById("printSheet");
 
     const sideLabel = meta.bookSide === "Doce" ? "Doces" : "Salgados";
     const numLabel = meta.bookNumber ? ` • Receita #${meta.bookNumber}` : "";
-    const showText = (mode === "both" || mode === "text") && meta.notes;
+    const formattedNotes = sanitizeAndFormatNotes(meta.notes || "");
+    const showText = (mode === "both" || mode === "text") && formattedNotes;
     const showImages = (mode === "both" || mode === "image") && pages.length > 0;
 
-    if (mode === "text" && !meta.notes) {
+    if (mode === "text" && !formattedNotes) {
       return alert("Esta receita ainda não possui texto digitado. Use 'Foto + Texto' ou 'Só Folha Escaneada'.");
     }
 
-    sheet.innerHTML = `
-      <div class="ps-header">
-        <div>
-          <div class="ps-meta">Caderno de Receitas • ${sideLabel}${numLabel} • ${meta.category}</div>
-          <div class="ps-title">${meta.title}</div>
-        </div>
-        <div style="font-size:8.5pt; color:#666;">${new Date().toLocaleDateString('pt-BR')}</div>
-      </div>
-      ${showText ? `<div class="ps-notes">${meta.notes.replace(/</g, "&lt;")}</div>` : ""}
-      ${showImages ? `<div class="ps-images">${pages.map(src => `<img src="${src}" />`).join("")}</div>` : ""}
-    `;
+    const printWin = window.open("", "_blank");
+    if (!printWin) {
+      return alert("Permita pop-ups no navegador para abrir a folha de impressão/PDF.");
+    }
 
-    setTimeout(() => window.print(), 150);
+    const imagesHtml = showImages
+      ? pages.map(src => `<img src="${src}" />`).join("")
+      : "";
+
+    printWin.document.write(`
+      <!DOCTYPE html>
+      <html lang="pt-BR">
+      <head>
+        <meta charset="UTF-8" />
+        <title>${meta.title} - Ficha de Receita</title>
+        <style>
+          body { font-family: Georgia, "Times New Roman", serif; padding: 14mm; color: #111; margin: 0; }
+          .header { border-bottom: 2px solid #7c2d12; padding-bottom: 8px; margin-bottom: 16px; font-family: -apple-system, sans-serif; display: flex; justify-content: space-between; align-items: flex-end; }
+          .meta { font-size: 9.5pt; font-weight: bold; color: #7c2d12; text-transform: uppercase; }
+          h1 { font-size: 20pt; margin: 4px 0 0; }
+          .notes { font-size: 12pt; line-height: 1.65; margin-bottom: 18px; word-break: break-word; }
+          .notes ul { padding-left: 22px; margin: 6px 0; }
+          .images img { max-width: 100%; max-height: 230mm; object-fit: contain; border: 1px solid #ddd; margin-bottom: 12px; page-break-inside: avoid; display: block; }
+          .no-print { background: #7c2d12; color: #fff; border: none; padding: 12px 20px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; margin-bottom: 20px; font-family: sans-serif; }
+          @media print { .no-print { display: none; } body { padding: 0; } }
+        </style>
+      </head>
+      <body>
+        <button class="no-print" onclick="window.print()">🖨️ Imprimir ou Salvar como PDF</button>
+        <div class="header">
+          <div>
+            <div class="meta">Caderno de Receitas • ${sideLabel}${numLabel} • ${meta.category}</div>
+            <h1>${meta.title}</h1>
+          </div>
+          <div style="font-size:8.5pt; color:#666;">${new Date().toLocaleDateString('pt-BR')}</div>
+        </div>
+        ${showText ? `<div class="notes">${formattedNotes}</div>` : ""}
+        <div class="images">${imagesHtml}</div>
+        <script>setTimeout(() => window.print(), 450);<\/script>
+      </body>
+      </html>
+    `);
+    printWin.document.close();
   };
 
   window.adjustZoom = (delta) => {
@@ -1302,7 +1355,7 @@
     document.getElementById("recTitle").value = meta.title;
     document.getElementById("recNumber").value = meta.bookNumber || "";
     document.getElementById("recCategory").value = meta.category;
-    document.getElementById("recNotes").value = meta.notes || "";
+    document.getElementById("recNotesEditor").innerHTML = sanitizeAndFormatNotes(meta.notes || "");
 
     draftPages = await Promise.all(pages.map(async (webp, idx) => {
       const img = await loadImageFromSrc(webp);
