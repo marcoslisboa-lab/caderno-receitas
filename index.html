@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#7c2d12" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Caderno de Receitas</title>
+  <link rel="manifest" id="manifest-placeholder" />
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --surface: #ffffff;
+      --surface-alt: #f3ede2;
+      --primary: #7c2d12;
+      --primary-hover: #9a3412;
+      --accent: #d97706;
+      --salgado-bg: #fef3c7;
+      --salgado-text: #92400e;
+      --doce-bg: #fce7f3;
+      --doce-text: #9d174d;
+      --text: #1c1917;
+      --text-muted: #57534e;
+      --border: #e7e5e4;
+      --danger: #dc2626;
+      --success: #15803d;
+      --radius: 14px;
+      --shadow: 0 4px 14px rgba(28, 25, 23, 0.07);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding-bottom: 95px; -webkit-tap-highlight-color: transparent; }
+
+    /* Header */
+    header {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.15);
+    }
+    .header-top { display: flex; justify-content: space-between; align-items: center; max-width: 960px; margin: 0 auto; gap: 10px; }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.02em; }
+    .sync-badge {
+      font-size: 0.72rem;
+      background: rgba(255,255,255,0.18);
+      padding: 4px 10px;
+      border-radius: 99px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+    .dot.offline { background: #facc15; }
+
+    /* Controls */
+    .controls { max-width: 960px; margin: 14px auto 0; padding: 0 16px; }
+
+    /* Segmented Tabs: Todos / Salgados / Doces */
+    .side-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 6px;
+      background: var(--surface-alt);
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+      border: 1px solid var(--border);
+    }
+    .side-tab {
+      border: none;
+      background: transparent;
+      padding: 9px 6px;
+      border-radius: 9px;
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .side-tab.active {
+      background: var(--surface);
+      color: var(--primary);
+      box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+
+    .search-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .search-input {
+      flex: 1;
+      padding: 11px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.98rem;
+      box-shadow: var(--shadow);
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); }
+    .btn-icon {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 0 12px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      color: var(--text);
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .btn-icon.active-sort { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .categories { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; scrollbar-width: none; }
+    .categories::-webkit-scrollbar { display: none; }
+    .cat-pill {
+      padding: 6px 13px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .cat-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    /* Grid */
+    .container { max-width: 960px; margin: 12px auto; padding: 0 16px; }
+    .stats-bar { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 12px; display: flex; justify-content: space-between; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 14px; }
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); } }
+
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      overflow: hidden;
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      cursor: pointer;
+      transition: transform 0.15s;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+    }
+    .card:active { transform: scale(0.98); }
+    .card-badge-top {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 0.72rem;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      z-index: 2;
+    }
+    .badge-salgado { background: var(--salgado-bg); color: var(--salgado-text); }
+    .badge-doce { background: var(--doce-bg); color: var(--doce-text); }
+
+    .card-thumb {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: var(--surface-alt);
+      object-fit: cover;
+      display: block;
+    }
+    .card-no-img {
+      width: 100%;
+      aspect-ratio: 3 / 4;
+      background: var(--surface-alt);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      color: #a8a29e;
+    }
+    .card-body { padding: 11px 12px; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+    .card-cat { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; color: var(--accent); letter-spacing: 0.04em; margin-bottom: 3px; }
+    .card-title { font-size: 0.96rem; font-weight: 700; line-height: 1.25; color: var(--text); margin-bottom: 6px; }
+    .card-meta { font-size: 0.74rem; color: var(--text-muted); display: flex; justify-content: space-between; }
+
+    /* FAB */
+    .fab {
+      position: fixed;
+      bottom: 22px;
+      right: 22px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: 99px;
+      padding: 15px 22px;
+      font-size: 1rem;
+      font-weight: 700;
+      box-shadow: 0 8px 22px rgba(124, 45, 18, 0.35);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 50;
+    }
+    .fab:hover { background: var(--primary-hover); }
+
+    /* Modals */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 100;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+    @media (min-width: 640px) { .modal { align-items: center; padding: 20px; } }
+    .modal.open { display: flex; }
+    .modal-box {
+      background: var(--surface);
+      width: 100%;
+      max-width: 720px;
+      max-height: 94vh;
+      border-radius: 20px 20px 0 0;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 -4px 25px rgba(0,0,0,0.2);
+    }
+    @media (min-width: 640px) { .modal-box { border-radius: 20px; } }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    .modal-header h2 { font-size: 1.15rem; }
+    .close-btn { background: var(--surface-alt); border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; }
+
+    /* Form */
+    .form-row { display: grid; grid-template-columns: 1fr 130px; gap: 10px; }
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 6px; color: var(--text-muted); }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 11px 13px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.96rem;
+      background: var(--bg);
+    }
+    .field textarea { min-height: 85px; resize: vertical; }
+
+    .radio-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .radio-card {
+      border: 2px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      background: var(--bg);
+    }
+    .radio-card.selected-salgado { border-color: #d97706; background: var(--salgado-bg); color: var(--salgado-text); }
+    .radio-card.selected-doce { border-color: #db2777; background: var(--doce-bg); color: var(--doce-text); }
+
+    /* Scanner Area */
+    .scanner-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .scan-btn {
+      background: var(--surface-alt);
+      border: 2px dashed #cbd5e1;
+      border-radius: 12px;
+      padding: 14px 10px;
+      text-align: center;
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: var(--primary);
+      cursor: pointer;
+    }
+    .pages-preview { display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
+    .page-editor {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: var(--bg);
+    }
+    .page-editor img { width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; background: #e5e5e5; }
+    .page-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: space-between; }
+    .tool-chip {
+      padding: 6px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 0.78rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tool-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .tool-chip.danger { color: var(--danger); border-color: #fecaca; }
+
+    .btn-primary {
+      width: 100%;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    /* Viewer */
+    .viewer-toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; align-items: center; justify-content: space-between; }
+    .wake-btn {
+      padding: 7px 12px;
+      border-radius: 99px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .wake-btn.on { background: #dcfce7; color: var(--success); border-color: #86efac; }
+    .viewer-pages { display: flex; flex-direction: column; gap: 16px; }
+    .viewer-page-wrap { position: relative; background: #1c1917; border-radius: 12px; overflow: auto; text-align: center; }
+    .viewer-page-wrap img { width: 100%; height: auto; display: block; transition: transform 0.2s; transform-origin: top left; }
+    .page-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0,0,0,0.65);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 99px;
+      z-index: 2;
+    }
+    .notes-box {
+      background: var(--surface-alt);
+      padding: 14px;
+      border-radius: 12px;
+      margin-top: 14px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-size: 0.95rem;
+    }
+    .viewer-footer { display: flex; gap: 10px; margin-top: 18px; }
+    .btn-secondary { flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; cursor: pointer; }
+    .btn-danger { padding: 12px 16px; border-radius: 10px; border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); font-weight: 600; cursor: pointer; }
+
+    .loader { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .empty-state { text-align: center; padding: 50px 20px; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="brand">
+      <span style="font-size:1.6rem;">📖</span>
+      <div>
+        <h1>Caderno de Receitas</h1>
+      </div>
+    </div>
+    <div class="sync-badge" id="syncBadge">
+      <span class="dot" id="syncDot"></span>
+      <span id="syncText">Conectando...</span>
+    </div>
+  </div>
+</header>
+
+<div class="controls">
+  <!-- Abas do Caderno Físico -->
+  <div class="side-tabs">
+    <button class="side-tab active" data-side="Todos" onclick="window.selectSide('Todos')">📖 Todos</button>
+    <button class="side-tab" data-side="Salgado" onclick="window.selectSide('Salgado')">🧂 Salgados</button>
+    <button class="side-tab" data-side="Doce" onclick="window.selectSide('Doce')">🍰 Doces</button>
+  </div>
+
+  <div class="search-row">
+    <input type="search" id="searchInput" class="search-input" placeholder="Buscar por nome, nº ou ingrediente..." />
+    <button class="btn-icon" id="sortBtn" onclick="window.toggleSort()" title="Alternar ordem">🔢 Nº Caderno</button>
+    <button class="btn-icon" id="backupBtn" title="Backup / Restaurar">💾</button>
+  </div>
+  <div class="categories" id="categoryBar"></div>
+</div>
+
+<div class="container">
+  <div class="stats-bar">
+    <span id="countLabel">Carregando receitas...</span>
+    <span id="sortLabel">Ordenado por: Mais recentes</span>
+  </div>
+  <div id="recipesGrid" class="grid"></div>
+</div>
+
+<button class="fab" id="newRecipeBtn">＋ Nova Receita</button>
+
+<!-- Modal Cadastro / Edição -->
+<div class="modal" id="formModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 id="formTitle">Nova Receita Manuscrita</h2>
+      <button class="close-btn" onclick="closeFormModal()">✕</button>
+    </div>
+
+    <div class="field">
+      <label>Lado do Caderno *</label>
+      <div class="radio-group">
+        <div class="radio-card selected-salgado" id="optSalgado" onclick="window.setBookSide('Salgado')">
+          🧂 Salgado <div style="font-size:0.72rem; font-weight:500;">(Frente para trás)</div>
+        </div>
+        <div class="radio-card" id="optDoce" onclick="window.setBookSide('Doce')">
+          🍰 Doce <div style="font-size:0.72rem; font-weight:500;">(Trás para frente)</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="field">
+        <label>Nome da Receita *</label>
+        <input type="text" id="recTitle" placeholder="Ex: Pão de Queijo, Bolo de Fubá..." />
+      </div>
+      <div class="field">
+        <label>Nº no Caderno</label>
+        <input type="number" id="recNumber" min="1" placeholder="Ex: 14" />
+      </div>
+    </div>
+
+    <div class="field">
+      <label>Categoria Específica</label>
+      <select id="recCategory">
+        <option value="Pães & Fermentação">Pães & Fermentação</option>
+        <option value="Massas & Tortas">Massas & Tortas</option>
+        <option value="Salgados & Lanches">Salgados & Lanches</option>
+        <option value="Carnes & Aves">Carnes & Aves</option>
+        <option value="Molhos & Temperos">Molhos & Temperos</option>
+        <option value="Bolos & Cucas">Bolos & Cucas</option>
+        <option value="Doces & Sobremesas">Doces & Sobremesas</option>
+        <option value="Biscoitos & Quitandas">Biscoitos & Quitandas</option>
+        <option value="Outros">Outros</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label>Folhas Manuscritas (Scanner Automático WebP)</label>
+      <div class="scanner-actions">
+        <label class="scan-btn">
+          📷 Tirar Foto da Folha
+          <input type="file" accept="image/*" capture="environment" style="display:none" onchange="handleFiles(this.files)" />
+        </label>
+        <label class="scan-btn">
+          🖼️ Escolher da Galeria
+          <input type="file" accept="image/*" multiple style="display:none" onchange="handleFiles(this.files)" />
+        </label>
+      </div>
+      <div id="pagesPreview" class="pages-preview"></div>
+    </div>
+
+    <div class="field">
+      <label>Anotações / Ingredientes Digitados (Opcional)</label>
+      <textarea id="recNotes" placeholder="Ex: Forno 200°C por 35 min, observações da ficha..."></textarea>
+    </div>
+
+    <button class="btn-primary" id="saveBtn" onclick="saveRecipe()">Salvar no Caderno</button>
+  </div>
+</div>
+
+<!-- Modal Visualizador -->
+<div class="modal" id="viewModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <div>
+        <div class="card-cat" id="viewCat"></div>
+        <h2 id="viewTitle"></h2>
+      </div>
+      <button class="close-btn" onclick="closeViewModal()">✕</button>
+    </div>
+
+    <div class="viewer-toolbar">
+      <button class="wake-btn" id="wakeLockBtn" onclick="toggleWakeLock()">☀️ Manter tela ligada</button>
+      <div style="display:flex; gap:6px;">
+        <button class="tool-chip" onclick="adjustZoom(-0.25)">➖ Zoom</button>
+        <button class="tool-chip" onclick="adjustZoom(0)">100%</button>
+        <button class="tool-chip" onclick="adjustZoom(0.25)">➕ Zoom</button>
+      </div>
+    </div>
+
+    <div id="viewContent" class="viewer-pages"></div>
+    <div id="viewNotes" class="notes-box" style="display:none;"></div>
+
+    <div class="viewer-footer">
+      <button class="btn-secondary" id="editRecipeBtn">✏️ Editar Receita</button>
+      <button class="btn-danger" id="deleteRecipeBtn">🗑️ Excluir</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal Backup -->
+<div class="modal" id="backupModal">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2>Backup & Segurança</h2>
+      <button class="close-btn" onclick="document.getElementById('backupModal').classList.remove('open')">✕</button>
+    </div>
+    <p style="font-size:0.9rem; color:var(--text-muted); margin-bottom:16px; line-height:1.5;">
+      Suas receitas já estão sincronizadas automaticamente na nuvem (Firebase). Use as opções abaixo para guardar uma cópia completa no Google Drive ou no computador.
+    </p>
+    <button class="btn-primary" onclick="exportFullBackup()">⬇️ Baixar Backup Completo (.json)</button>
+    <label class="btn-secondary" style="display:block; text-align:center; margin-top:10px;">
+      ⬆️ Restaurar de um Arquivo (.json)
+      <input type="file" accept=".json" style="display:none" onchange="importFullBackup(this.files[0])" />
+    </label>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getDatabase, ref, onValue, set, get, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyANevoR7mFhQU6XySD9bVGB84ykb08MQ70",
+    authDomain: "caderno-receita.firebaseapp.com",
+    databaseURL: "https://caderno-receita-default-rtdb.firebaseio.com",
+    projectId: "caderno-receita",
+    storageBucket: "caderno-receita.firebasestorage.app",
+    messagingSenderId: "156395941076",
+    appId: "1:156395941076:web:31e68cba14dae12e07df41"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // Manifest PWA Dinâmico
+  const manifest = {
+    name: "Caderno de Receitas",
+    short_name: "Receitas",
+    start_url: ".",
+    display: "standalone",
+    background_color: "#faf7f2",
+    theme_color: "#7c2d12",
+    icons: [{
+      src: "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%237c2d12'/><text x='50' y='68' font-size='56' text-anchor='middle'>📖</text></svg>",
+      sizes: "512x512",
+      type: "image/svg+xml"
+    }]
+  };
+  document.getElementById("manifest-placeholder").href = "data:application/manifest+json," + encodeURIComponent(JSON.stringify(manifest));
+
+  // IndexedDB Cache Local
+  const idbPromise = new Promise((resolve, reject) => {
+    const req = indexedDB.open("CadernoReceitasCache", 1);
+    req.onupgradeneeded = () => req.result.createObjectStore("pages");
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+
+  async function cacheSet(key, val) {
+    const idb = await idbPromise;
+    return new Promise((res) => {
+      const tx = idb.transaction("pages", "readwrite");
+      tx.objectStore("pages").put(val, key);
+      tx.oncomplete = () => res();
+    });
+  }
+
+  async function cacheGet(key) {
+    const idb = await idbPromise;
+    return new Promise((res) => {
+      const tx = idb.transaction("pages", "readonly");
+      const req = tx.objectStore("pages").get(key);
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => res(null);
+    });
+  }
+
+  // Estado
+  let recipesIndex = [];
+  let selectedSide = "Todos"; // Todos | Salgado | Doce
+  let selectedCategory = "Todas";
+  let sortByNumber = false;
+  let formBookSide = "Salgado";
+  let draftPages = [];
+  let editingId = null;
+  let currentZoom = 1;
+  let wakeLock = null;
+
+  const categoriesList = [
+    "Todas", "Pães & Fermentação", "Massas & Tortas", "Salgados & Lanches",
+    "Carnes & Aves", "Molhos & Temperos", "Bolos & Cucas",
+    "Doces & Sobremesas", "Biscoitos & Quitandas", "Outros"
+  ];
+
+  function renderCategories() {
+    const bar = document.getElementById("categoryBar");
+    bar.innerHTML = categoriesList.map(cat => `
+      <button class="cat-pill ${selectedCategory === cat ? 'active' : ''}" onclick="window.selectCategory('${cat}')">${cat}</button>
+    `).join("");
+  }
+
+  window.selectSide = (side) => {
+    selectedSide = side;
+    document.querySelectorAll(".side-tab").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.side === side);
+    });
+    renderGrid();
+  };
+
+  window.selectCategory = (cat) => {
+    selectedCategory = cat;
+    renderCategories();
+    renderGrid();
+  };
+
+  window.toggleSort = () => {
+    sortByNumber = !sortByNumber;
+    const btn = document.getElementById("sortBtn");
+    btn.classList.toggle("active-sort", sortByNumber);
+    document.getElementById("sortLabel").textContent = sortByNumber
+      ? "Ordenado por: Nº no Caderno"
+      : "Ordenado por: Mais recentes";
+    renderGrid();
+  };
+
+  window.setBookSide = (side) => {
+    formBookSide = side;
+    document.getElementById("optSalgado").className = side === "Salgado" ? "radio-card selected-salgado" : "radio-card";
+    document.getElementById("optDoce").className = side === "Doce" ? "radio-card selected-doce" : "radio-card";
+    if (!editingId) {
+      document.getElementById("recCategory").value = side === "Doce" ? "Bolos & Cucas" : "Pães & Fermentação";
+    }
+  };
+
+  // Monitor Firebase
+  onValue(ref(db, ".info/connected"), (snap) => {
+    const connected = snap.val() === true;
+    document.getElementById("syncDot").className = connected ? "dot" : "dot offline";
+    document.getElementById("syncText").textContent = connected ? "Sincronizado" : "Modo Offline";
+  });
+
+  onValue(ref(db, "recipes_index"), (snapshot) => {
+    const data = snapshot.val() || {};
+    recipesIndex = Object.values(data);
+    renderGrid();
+  });
+
+  function renderGrid() {
+    const query = document.getElementById("searchInput").value.toLowerCase().trim();
+    let filtered = recipesIndex.filter(r => {
+      const rSide = r.bookSide || "Salgado";
+      const matchSide = selectedSide === "Todos" || rSide === selectedSide;
+      const matchCat = selectedCategory === "Todas" || r.category === selectedCategory;
+      const numStr = r.bookNumber ? String(r.bookNumber) : "";
+      const matchText = !query ||
+        (r.title || "").toLowerCase().includes(query) ||
+        numStr === query ||
+        ("#" + numStr) === query ||
+        (r.notes || "").toLowerCase().includes(query) ||
+        (r.category || "").toLowerCase().includes(query);
+      return matchSide && matchCat && matchText;
+    });
+
+    if (sortByNumber) {
+      filtered.sort((a, b) => {
+        const na = a.bookNumber ? Number(a.bookNumber) : 999999;
+        const nb = b.bookNumber ? Number(b.bookNumber) : 999999;
+        return na - nb;
+      });
+    } else {
+      filtered.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    }
+
+    document.getElementById("countLabel").textContent = `${filtered.length} ${filtered.length === 1 ? 'receita' : 'receitas'}`;
+    const grid = document.getElementById("recipesGrid");
+
+    if (filtered.length === 0) {
+      grid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;">
+        <div style="font-size:2.5rem; margin-bottom:8px;">📒</div>
+        <p>Nenhuma receita encontrada aqui. Toque em <strong>+ Nova Receita</strong> para digitalizar!</p>
+      </div>`;
+      return;
+    }
+
+    grid.innerHTML = filtered.map(r => {
+      const isDoce = r.bookSide === "Doce";
+      const badgeLabel = `${isDoce ? '🍰 Doce' : '🧂 Salgado'}${r.bookNumber ? ' #' + r.bookNumber : ''}`;
+      return `
+        <div class="card" onclick="window.openRecipe('${r.id}')">
+          <span class="card-badge-top ${isDoce ? 'badge-doce' : 'badge-salgado'}">${badgeLabel}</span>
+          ${r.thumb
+            ? `<img class="card-thumb" src="${r.thumb}" loading="lazy" alt="${r.title}" />`
+            : `<div class="card-no-img">📝</div>`}
+          <div class="card-body">
+            <div>
+              <div class="card-cat">${r.category || 'Geral'}</div>
+              <div class="card-title">${r.title}</div>
+            </div>
+            <div class="card-meta">
+              <span>${r.pageCount || 0} ${r.pageCount === 1 ? 'folha' : 'folhas'}</span>
+              <span>${new Date(r.updatedAt).toLocaleDateString('pt-BR')}</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  document.getElementById("searchInput").addEventListener("input", renderGrid);
+
+  // Scanner & WebP
+  function loadImageFromFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function processPageCanvas(img, rotation = 0, filter = "clean", maxWidth = 1200, quality = 0.78) {
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d");
+
+    const isRotated = rotation % 180 !== 0;
+    const srcW = isRotated ? img.height : img.width;
+    const srcH = isRotated ? img.width : img.height;
+
+    const scale = Math.min(1, maxWidth / srcW);
+    canvas.width = Math.round(srcW * scale);
+    canvas.height = Math.round(srcH * scale);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    if (filter === "clean") {
+      ctx.filter = "contrast(1.28) brightness(1.08) saturate(0.85)";
+    } else if (filter === "bw") {
+      ctx.filter = "grayscale(1) contrast(1.55) brightness(1.12)";
+    } else {
+      ctx.filter = "none";
+    }
+
+    ctx.save();
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate((rotation * Math.PI) / 180);
+    const drawW = isRotated ? canvas.height : canvas.width;
+    const drawH = isRotated ? canvas.width : canvas.height;
+    ctx.drawImage(img, -drawW / 2, -drawH / 2, drawW, drawH);
+    ctx.restore();
+
+    return canvas.toDataURL("image/webp", quality);
+  }
+
+  window.handleFiles = async (files) => {
+    for (const file of files) {
+      const img = await loadImageFromFile(file);
+      draftPages.push({
+        rawImg: img,
+        rotation: 0,
+        filter: "clean",
+        fullWebp: processPageCanvas(img, 0, "clean", 1200, 0.78),
+        thumbWebp: processPageCanvas(img, 0, "clean", 300, 0.65)
+      });
+    }
+    renderDraftPages();
+  };
+
+  function renderDraftPages() {
+    const wrap = document.getElementById("pagesPreview");
+    wrap.innerHTML = draftPages.map((p, idx) => `
+      <div class="page-editor">
+        <div style="font-size:0.78rem; font-weight:700; margin-bottom:6px; color:var(--text-muted);">Folha ${idx + 1}</div>
+        <img src="${p.fullWebp}" />
+        <div class="page-tools">
+          <button type="button" class="tool-chip" onclick="window.rotatePage(${idx})">🔄 Girar 90°</button>
+          <button type="button" class="tool-chip ${p.filter==='clean'?'active':''}" onclick="window.setFilter(${idx}, 'clean')">✨ Scanner Limpo</button>
+          <button type="button" class="tool-chip ${p.filter==='bw'?'active':''}" onclick="window.setFilter(${idx}, 'bw')">⬛ P&B</button>
+          <button type="button" class="tool-chip ${p.filter==='none'?'active':''}" onclick="window.setFilter(${idx}, 'none')">Original</button>
+          <button type="button" class="tool-chip danger" onclick="window.removePage(${idx})">🗑️ Remover</button>
+        </div>
+      </div>
+    `).join("");
+  }
+
+  window.rotatePage = (idx) => {
+    const p = draftPages[idx];
+    p.rotation = (p.rotation + 90) % 360;
+    if (p.rawImg) {
+      p.fullWebp = processPageCanvas(p.rawImg, p.rotation, p.filter, 1200, 0.78);
+      p.thumbWebp = processPageCanvas(p.rawImg, p.rotation, p.filter, 300, 0.65);
+    }
+    renderDraftPages();
+  };
+
+  window.setFilter = (idx, filter) => {
+    const p = draftPages[idx];
+    if (!p.rawImg) return alert("Filtro disponível apenas ao adicionar novas fotos.");
+    p.filter = filter;
+    p.fullWebp = processPageCanvas(p.rawImg, p.rotation, p.filter, 1200, 0.78);
+    p.thumbWebp = processPageCanvas(p.rawImg, p.rotation, p.filter, 300, 0.65);
+    renderDraftPages();
+  };
+
+  window.removePage = (idx) => {
+    draftPages.splice(idx, 1);
+    renderDraftPages();
+  };
+
+  // Modal Cadastro
+  document.getElementById("newRecipeBtn").onclick = () => {
+    editingId = null;
+    draftPages = [];
+    document.getElementById("formTitle").textContent = "Nova Receita Manuscrita";
+    document.getElementById("recTitle").value = "";
+    document.getElementById("recNumber").value = "";
+    document.getElementById("recNotes").value = "";
+    window.setBookSide(selectedSide === "Doce" ? "Doce" : "Salgado");
+    renderDraftPages();
+    document.getElementById("formModal").classList.add("open");
+  };
+
+  window.closeFormModal = () => document.getElementById("formModal").classList.remove("open");
+
+  window.saveRecipe = async () => {
+    const title = document.getElementById("recTitle").value.trim();
+    if (!title) return alert("Digite o nome da receita.");
+
+    const btn = document.getElementById("saveBtn");
+    btn.disabled = true;
+    btn.textContent = "Otimizando e salvando...";
+
+    try {
+      const id = editingId || "rec_" + Date.now();
+      const bookNumberRaw = document.getElementById("recNumber").value.trim();
+      const bookNumber = bookNumberRaw ? Number(bookNumberRaw) : null;
+      const category = document.getElementById("recCategory").value;
+      const notes = document.getElementById("recNotes").value.trim();
+      const pagesData = draftPages.map(p => p.fullWebp);
+      const thumb = draftPages.length > 0 ? draftPages[0].thumbWebp : null;
+
+      const indexPayload = {
+        id,
+        bookSide: formBookSide,
+        bookNumber,
+        title,
+        category,
+        notes,
+        thumb,
+        pageCount: pagesData.length,
+        updatedAt: Date.now()
+      };
+
+      await set(ref(db, `recipes_index/${id}`), indexPayload);
+      await set(ref(db, `recipes_pages/${id}`), pagesData);
+      await cacheSet(id, pagesData);
+
+      closeFormModal();
+    } catch (err) {
+      alert("Erro ao salvar: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Salvar no Caderno";
+    }
+  };
+
+  // Visualizador
+  window.openRecipe = async (id) => {
+    const meta = recipesIndex.find(r => r.id === id);
+    if (!meta) return;
+
+    currentZoom = 1;
+    const sideText = meta.bookSide === "Doce" ? "🍰 Doce (Trás → Frente)" : "🧂 Salgado (Frente → Trás)";
+    const numText = meta.bookNumber ? ` • Receita #${meta.bookNumber}` : "";
+    document.getElementById("viewCat").textContent = `${sideText}${numText} • ${meta.category}`;
+    document.getElementById("viewTitle").textContent = meta.title;
+
+    const notesEl = document.getElementById("viewNotes");
+    if (meta.notes) {
+      notesEl.style.display = "block";
+      notesEl.textContent = meta.notes;
+    } else {
+      notesEl.style.display = "none";
+    }
+
+    const contentEl = document.getElementById("viewContent");
+    contentEl.innerHTML = `<div class="loader">Abrindo folhas manuscritas...</div>`;
+    document.getElementById("viewModal").classList.add("open");
+
+    let pages = await cacheGet(id);
+    if (!pages) {
+      const snap = await get(ref(db, `recipes_pages/${id}`));
+      pages = snap.val() || [];
+      if (pages.length > 0) await cacheSet(id, pages);
+    }
+
+    if (!pages || pages.length === 0) {
+      contentEl.innerHTML = `<p style="color:var(--text-muted); text-align:center; padding:20px;">Esta receita possui apenas anotações em texto.</p>`;
+    } else {
+      contentEl.innerHTML = pages.map((src, i) => `
+        <div class="viewer-page-wrap">
+          <span class="page-badge">Folha ${i + 1} de ${pages.length}</span>
+          <img class="zoomable-img" src="${src}" alt="Página ${i + 1}" />
+        </div>
+      `).join("");
+    }
+
+    document.getElementById("editRecipeBtn").onclick = () => startEditRecipe(meta, pages || []);
+    document.getElementById("deleteRecipeBtn").onclick = () => deleteRecipe(id);
+  };
+
+  window.closeViewModal = () => {
+    document.getElementById("viewModal").classList.remove("open");
+    if (wakeLock) { wakeLock.release(); wakeLock = null; updateWakeBtn(); }
+  };
+
+  window.adjustZoom = (delta) => {
+    currentZoom = delta === 0 ? 1 : Math.min(3, Math.max(1, currentZoom + delta));
+    document.querySelectorAll(".zoomable-img").forEach(img => {
+      img.style.transform = `scale(${currentZoom})`;
+    });
+  };
+
+  window.toggleWakeLock = async () => {
+    if (!("wakeLock" in navigator)) return alert("Seu navegador não suporta bloqueio de descanso de tela.");
+    if (wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    } else {
+      try { wakeLock = await navigator.wakeLock.request("screen"); } catch (e) {}
+    }
+    updateWakeBtn();
+  };
+
+  function updateWakeBtn() {
+    const btn = document.getElementById("wakeLockBtn");
+    btn.className = wakeLock ? "wake-btn on" : "wake-btn";
+    btn.textContent = wakeLock ? "☀️ Tela ligada (Ativo)" : "☀️ Manter tela ligada";
+  }
+
+  function startEditRecipe(meta, pages) {
+    closeViewModal();
+    editingId = meta.id;
+    document.getElementById("formTitle").textContent = "Editar Receita";
+    window.setBookSide(meta.bookSide || "Salgado");
+    document.getElementById("recTitle").value = meta.title;
+    document.getElementById("recNumber").value = meta.bookNumber || "";
+    document.getElementById("recCategory").value = meta.category;
+    document.getElementById("recNotes").value = meta.notes || "";
+
+    draftPages = pages.map((webp, idx) => ({
+      rawImg: null,
+      rotation: 0,
+      filter: "none",
+      fullWebp: webp,
+      thumbWebp: idx === 0 && meta.thumb ? meta.thumb : webp
+    }));
+
+    renderDraftPages();
+    document.getElementById("formModal").classList.add("open");
+  }
+
+  async function deleteRecipe(id) {
+    if (!confirm("Deseja realmente excluir esta receita do caderno?")) return;
+    await remove(ref(db, `recipes_index/${id}`));
+    await remove(ref(db, `recipes_pages/${id}`));
+    closeViewModal();
+  }
+
+  // Backup
+  document.getElementById("backupBtn").onclick = () => document.getElementById("backupModal").classList.add("open");
+
+  window.exportFullBackup = async () => {
+    const idxSnap = await get(ref(db, "recipes_index"));
+    const pagesSnap = await get(ref(db, "recipes_pages"));
+    const bundle = {
+      exportedAt: new Date().toISOString(),
+      recipes_index: idxSnap.val() || {},
+      recipes_pages: pagesSnap.val() || {}
+    };
+    const blob = new Blob([JSON.stringify(bundle)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `caderno-receitas-backup-${new Date().toISOString().slice(0,10)}.json`;
+    a.click();
+  };
+
+  window.importFullBackup = async (file) => {
+    if (!file) return;
+    const text = await file.text();
+    const bundle = JSON.parse(text);
+    if (!bundle.recipes_index) return alert("Arquivo inválido.");
+    await set(ref(db, "recipes_index"), bundle.recipes_index);
+    await set(ref(db, "recipes_pages"), bundle.recipes_pages || {});
+    alert("Backup restaurado com sucesso!");
+    document.getElementById("backupModal").classList.remove("open");
+  };
+
+  renderCategories();
+</script>
+</body>
+</html>
