@@ -213,7 +213,7 @@
     .modal {
       position: fixed;
       inset: 0;
-      background: rgba(0,0,0,0.6);
+      background: rgba(0,0,0,0.65);
       z-index: 100;
       display: none;
       align-items: flex-end;
@@ -285,9 +285,9 @@
       background: var(--bg);
     }
     .page-editor img { width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; background: #e5e5e5; }
-    .page-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; justify-content: space-between; }
+    .page-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
     .tool-chip {
-      padding: 6px 10px;
+      padding: 7px 10px;
       border-radius: 8px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -296,7 +296,48 @@
       cursor: pointer;
     }
     .tool-chip.active { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .tool-chip.danger { color: var(--danger); border-color: #fecaca; }
+    .tool-chip.crop-highlight { background: #eff6ff; color: #1d4ed8; border-color: #bfdbfe; }
+    .tool-chip.danger { color: var(--danger); border-color: #fecaca; margin-left: auto; }
+
+    /* Cropper Modal */
+    .crop-modal { z-index: 150; background: #0c0a09; align-items: center; padding: 0; }
+    .crop-container {
+      width: 100%;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      color: #fff;
+    }
+    .crop-header {
+      padding: 14px 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1c1917;
+    }
+    .crop-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 16px;
+      touch-action: none;
+    }
+    #cropCanvas {
+      max-width: 100%;
+      max-height: 100%;
+      box-shadow: 0 0 25px rgba(0,0,0,0.8);
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .crop-footer {
+      padding: 14px 18px;
+      background: #1c1917;
+      display: flex;
+      gap: 10px;
+    }
 
     .btn-primary {
       width: 100%;
@@ -373,7 +414,6 @@
 </header>
 
 <div class="controls">
-  <!-- Abas do Caderno Físico -->
   <div class="side-tabs">
     <button class="side-tab active" data-side="Todos" onclick="window.selectSide('Todos')">📖 Todos</button>
     <button class="side-tab" data-side="Salgado" onclick="window.selectSide('Salgado')">🧂 Salgados</button>
@@ -445,7 +485,7 @@
     </div>
 
     <div class="field">
-      <label>Folhas Manuscritas (Scanner Automático WebP)</label>
+      <label>Folhas Manuscritas (Scanner + Recorte WebP)</label>
       <div class="scanner-actions">
         <label class="scan-btn">
           📷 Tirar Foto da Folha
@@ -465,6 +505,26 @@
     </div>
 
     <button class="btn-primary" id="saveBtn" onclick="saveRecipe()">Salvar no Caderno</button>
+  </div>
+</div>
+
+<!-- Modal Recorte Scanner (4 Cantos) -->
+<div class="modal crop-modal" id="cropModal">
+  <div class="crop-container">
+    <div class="crop-header">
+      <div>
+        <strong style="font-size:1rem;">✂️ Recortar Folha</strong>
+        <div style="font-size:0.75rem; color:#a8a29e;">Arraste os 4 cantos azuis até as bordas do papel</div>
+      </div>
+      <button class="tool-chip" onclick="window.resetCropCorners()">Restaurar</button>
+    </div>
+    <div class="crop-stage">
+      <canvas id="cropCanvas"></canvas>
+    </div>
+    <div class="crop-footer">
+      <button class="btn-secondary" style="background:#292524; color:#fff; border-color:#44403c;" onclick="window.closeCropper()">Cancelar</button>
+      <button class="btn-primary" style="margin-top:0; background:#2563eb;" onclick="window.applyCrop()">✓ Aplicar Recorte</button>
+    </div>
   </div>
 </div>
 
@@ -578,11 +638,11 @@
 
   // Estado
   let recipesIndex = [];
-  let selectedSide = "Todos"; // Todos | Salgado | Doce
+  let selectedSide = "Todos";
   let selectedCategory = "Todas";
   let sortByNumber = false;
   let formBookSide = "Salgado";
-  let draftPages = [];
+  let draftPages = []; // { origImg, workingImg, rotation, filter, fullWebp, thumbWebp }
   let editingId = null;
   let currentZoom = 1;
   let wakeLock = null;
@@ -709,16 +769,20 @@
 
   document.getElementById("searchInput").addEventListener("input", renderGrid);
 
-  // Scanner & WebP
+  // Utilitários de Imagem
+  function loadImageFromSrc(src) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = reject;
+      img.src = src;
+    });
+  }
+
   function loadImageFromFile(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = reject;
-        img.src = e.target.result;
-      };
+      reader.onload = (e) => loadImageFromSrc(e.target.result).then(resolve).catch(reject);
       reader.readAsDataURL(file);
     });
   }
@@ -757,16 +821,24 @@
     return canvas.toDataURL("image/webp", quality);
   }
 
+  function rebuildPageOutputs(p) {
+    p.fullWebp = processPageCanvas(p.workingImg, p.rotation, p.filter, 1200, 0.78);
+    p.thumbWebp = processPageCanvas(p.workingImg, p.rotation, p.filter, 300, 0.65);
+  }
+
   window.handleFiles = async (files) => {
     for (const file of files) {
       const img = await loadImageFromFile(file);
-      draftPages.push({
-        rawImg: img,
+      const pageObj = {
+        origImg: img,
+        workingImg: img,
         rotation: 0,
         filter: "clean",
-        fullWebp: processPageCanvas(img, 0, "clean", 1200, 0.78),
-        thumbWebp: processPageCanvas(img, 0, "clean", 300, 0.65)
-      });
+        fullWebp: "",
+        thumbWebp: ""
+      };
+      rebuildPageOutputs(pageObj);
+      draftPages.push(pageObj);
     }
     renderDraftPages();
   };
@@ -778,11 +850,12 @@
         <div style="font-size:0.78rem; font-weight:700; margin-bottom:6px; color:var(--text-muted);">Folha ${idx + 1}</div>
         <img src="${p.fullWebp}" />
         <div class="page-tools">
-          <button type="button" class="tool-chip" onclick="window.rotatePage(${idx})">🔄 Girar 90°</button>
-          <button type="button" class="tool-chip ${p.filter==='clean'?'active':''}" onclick="window.setFilter(${idx}, 'clean')">✨ Scanner Limpo</button>
+          <button type="button" class="tool-chip crop-highlight" onclick="window.openCropper(${idx})">✂️ Recortar</button>
+          <button type="button" class="tool-chip" onclick="window.rotatePage(${idx})">🔄 Girar</button>
+          <button type="button" class="tool-chip ${p.filter==='clean'?'active':''}" onclick="window.setFilter(${idx}, 'clean')">✨ Limpo</button>
           <button type="button" class="tool-chip ${p.filter==='bw'?'active':''}" onclick="window.setFilter(${idx}, 'bw')">⬛ P&B</button>
           <button type="button" class="tool-chip ${p.filter==='none'?'active':''}" onclick="window.setFilter(${idx}, 'none')">Original</button>
-          <button type="button" class="tool-chip danger" onclick="window.removePage(${idx})">🗑️ Remover</button>
+          <button type="button" class="tool-chip danger" onclick="window.removePage(${idx})">🗑️</button>
         </div>
       </div>
     `).join("");
@@ -791,25 +864,202 @@
   window.rotatePage = (idx) => {
     const p = draftPages[idx];
     p.rotation = (p.rotation + 90) % 360;
-    if (p.rawImg) {
-      p.fullWebp = processPageCanvas(p.rawImg, p.rotation, p.filter, 1200, 0.78);
-      p.thumbWebp = processPageCanvas(p.rawImg, p.rotation, p.filter, 300, 0.65);
-    }
+    rebuildPageOutputs(p);
     renderDraftPages();
   };
 
   window.setFilter = (idx, filter) => {
     const p = draftPages[idx];
-    if (!p.rawImg) return alert("Filtro disponível apenas ao adicionar novas fotos.");
     p.filter = filter;
-    p.fullWebp = processPageCanvas(p.rawImg, p.rotation, p.filter, 1200, 0.78);
-    p.thumbWebp = processPageCanvas(p.rawImg, p.rotation, p.filter, 300, 0.65);
+    rebuildPageOutputs(p);
     renderDraftPages();
   };
 
   window.removePage = (idx) => {
     draftPages.splice(idx, 1);
     renderDraftPages();
+  };
+
+  // ==========================================
+  // FERRAMENTA DE RECORTE PERSPECTIVA (4 CANTOS)
+  // ==========================================
+  let cropPageIdx = null;
+  let cropCorners = []; // [TL, TR, BR, BL] em coordenadas normalizadas (0..1)
+  let draggingCorner = -1;
+  const cropCanvas = document.getElementById("cropCanvas");
+  const cropCtx = cropCanvas.getContext("2d");
+
+  window.openCropper = (idx) => {
+    cropPageIdx = idx;
+    const p = draftPages[idx];
+    const img = p.origImg;
+
+    // Ajusta canvas proporcional à imagem original
+    const maxDim = 900;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+    cropCanvas.width = Math.round(img.width * scale);
+    cropCanvas.height = Math.round(img.height * scale);
+
+    window.resetCropCorners();
+    document.getElementById("cropModal").classList.add("open");
+  };
+
+  window.resetCropCorners = () => {
+    cropCorners = [
+      { x: 0.08, y: 0.08 }, // Superior Esquerdo
+      { x: 0.92, y: 0.08 }, // Superior Direito
+      { x: 0.92, y: 0.92 }, // Inferior Direito
+      { x: 0.08, y: 0.92 }  // Inferior Esquerdo
+    ];
+    drawCropOverlay();
+  };
+
+  window.closeCropper = () => {
+    document.getElementById("cropModal").classList.remove("open");
+    cropPageIdx = null;
+  };
+
+  function drawCropOverlay() {
+    if (cropPageIdx === null) return;
+    const img = draftPages[cropPageIdx].origImg;
+    const w = cropCanvas.width;
+    const h = cropCanvas.height;
+
+    cropCtx.clearRect(0, 0, w, h);
+    cropCtx.drawImage(img, 0, 0, w, h);
+
+    // Máscara escura externa
+    cropCtx.save();
+    cropCtx.fillStyle = "rgba(0, 0, 0, 0.55)";
+    cropCtx.beginPath();
+    cropCtx.rect(0, 0, w, h);
+    cropCtx.moveTo(cropCorners[0].x * w, cropCorners[0].y * h);
+    cropCtx.lineTo(cropCorners[3].x * w, cropCorners[3].y * h);
+    cropCtx.lineTo(cropCorners[2].x * w, cropCorners[2].y * h);
+    cropCtx.lineTo(cropCorners[1].x * w, cropCorners[1].y * h);
+    cropCtx.closePath();
+    cropCtx.fill("evenodd");
+    cropCtx.restore();
+
+    // Borda azul da seleção
+    cropCtx.strokeStyle = "#3b82f6";
+    cropCtx.lineWidth = Math.max(3, w * 0.005);
+    cropCtx.beginPath();
+    cropCorners.forEach((c, i) => {
+      if (i === 0) cropCtx.moveTo(c.x * w, c.y * h);
+      else cropCtx.lineTo(c.x * w, c.y * h);
+    });
+    cropCtx.closePath();
+    cropCtx.stroke();
+
+    // Alças dos 4 cantos
+    const r = Math.max(14, w * 0.024);
+    cropCorners.forEach((c) => {
+      cropCtx.beginPath();
+      cropCtx.arc(c.x * w, c.y * h, r, 0, Math.PI * 2);
+      cropCtx.fillStyle = "#2563eb";
+      cropCtx.fill();
+      cropCtx.lineWidth = 3;
+      cropCtx.strokeStyle = "#ffffff";
+      cropCtx.stroke();
+    });
+  }
+
+  function getPointerNorm(e) {
+    const rect = cropCanvas.getBoundingClientRect();
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    return {
+      x: Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)),
+      y: Math.min(1, Math.max(0, (clientY - rect.top) / rect.height))
+    };
+  }
+
+  function onCropDown(e) {
+    const pos = getPointerNorm(e);
+    let bestDist = 0.09;
+    draggingCorner = -1;
+    cropCorners.forEach((c, idx) => {
+      const d = Math.hypot(c.x - pos.x, c.y - pos.y);
+      if (d < bestDist) { bestDist = d; draggingCorner = idx; }
+    });
+  }
+
+  function onCropMove(e) {
+    if (draggingCorner === -1) return;
+    e.preventDefault();
+    cropCorners[draggingCorner] = getPointerNorm(e);
+    drawCropOverlay();
+  }
+
+  function onCropUp() { draggingCorner = -1; }
+
+  cropCanvas.addEventListener("mousedown", onCropDown);
+  window.addEventListener("mousemove", onCropMove);
+  window.addEventListener("mouseup", onCropUp);
+  cropCanvas.addEventListener("touchstart", onCropDown, { passive: false });
+  cropCanvas.addEventListener("touchmove", onCropMove, { passive: false });
+  cropCanvas.addEventListener("touchend", onCropUp);
+
+  // Transformação de Perspectiva (Warping Homográfico) para endireitar a folha
+  window.applyCrop = async () => {
+    if (cropPageIdx === null) return;
+    const p = draftPages[cropPageIdx];
+    const img = p.origImg;
+    const iw = img.width;
+    const ih = img.height;
+
+    const srcPts = cropCorners.map(c => ({ x: c.x * iw, y: c.y * ih }));
+    const topW = Math.hypot(srcPts[1].x - srcPts[0].x, srcPts[1].y - srcPts[0].y);
+    const botW = Math.hypot(srcPts[2].x - srcPts[3].x, srcPts[2].y - srcPts[3].y);
+    const leftH = Math.hypot(srcPts[3].x - srcPts[0].x, srcPts[3].y - srcPts[0].y);
+    const rightH = Math.hypot(srcPts[2].x - srcPts[1].x, srcPts[2].y - srcPts[1].y);
+
+    const outW = Math.min(1400, Math.round(Math.max(topW, botW)));
+    const outH = Math.round(outW * (Math.max(leftH, rightH) / Math.max(topW, botW)));
+
+    const srcCanvas = document.createElement("canvas");
+    srcCanvas.width = iw;
+    srcCanvas.height = ih;
+    const sCtx = srcCanvas.getContext("2d");
+    sCtx.drawImage(img, 0, 0);
+    const srcData = sCtx.getImageData(0, 0, iw, ih).data;
+
+    const dstCanvas = document.createElement("canvas");
+    dstCanvas.width = outW;
+    dstCanvas.height = outH;
+    const dCtx = dstCanvas.getContext("2d");
+    const dstImgData = dCtx.createImageData(outW, outH);
+    const dstData = dstImgData.data;
+
+    // Interpolação bilinear mapeando o quadrilátero para retângulo perfeito
+    for (let y = 0; y < outH; y++) {
+      const v = y / (outH - 1 || 1);
+      const lx = srcPts[0].x + (srcPts[3].x - srcPts[0].x) * v;
+      const ly = srcPts[0].y + (srcPts[3].y - srcPts[0].y) * v;
+      const rx = srcPts[1].x + (srcPts[2].x - srcPts[1].x) * v;
+      const ry = srcPts[1].y + (srcPts[2].y - srcPts[1].y) * v;
+
+      for (let x = 0; x < outW; x++) {
+        const u = x / (outW - 1 || 1);
+        const sx = Math.min(iw - 1, Math.max(0, Math.round(lx + (rx - lx) * u)));
+        const sy = Math.min(ih - 1, Math.max(0, Math.round(ly + (ry - ly) * u)));
+
+        const sIdx = (sy * iw + sx) * 4;
+        const dIdx = (y * outW + x) * 4;
+        dstData[dIdx] = srcData[sIdx];
+        dstData[dIdx + 1] = srcData[sIdx + 1];
+        dstData[dIdx + 2] = srcData[sIdx + 2];
+        dstData[dIdx + 3] = 255;
+      }
+    }
+
+    dCtx.putImageData(dstImgData, 0, 0);
+    p.workingImg = await loadImageFromSrc(dstCanvas.toDataURL("image/png"));
+    p.rotation = 0;
+    rebuildPageOutputs(p);
+    renderDraftPages();
+    window.closeCropper();
   };
 
   // Modal Cadastro
@@ -943,7 +1193,7 @@
     btn.textContent = wakeLock ? "☀️ Tela ligada (Ativo)" : "☀️ Manter tela ligada";
   }
 
-  function startEditRecipe(meta, pages) {
+  async function startEditRecipe(meta, pages) {
     closeViewModal();
     editingId = meta.id;
     document.getElementById("formTitle").textContent = "Editar Receita";
@@ -953,12 +1203,16 @@
     document.getElementById("recCategory").value = meta.category;
     document.getElementById("recNotes").value = meta.notes || "";
 
-    draftPages = pages.map((webp, idx) => ({
-      rawImg: null,
-      rotation: 0,
-      filter: "none",
-      fullWebp: webp,
-      thumbWebp: idx === 0 && meta.thumb ? meta.thumb : webp
+    draftPages = await Promise.all(pages.map(async (webp, idx) => {
+      const img = await loadImageFromSrc(webp);
+      return {
+        origImg: img,
+        workingImg: img,
+        rotation: 0,
+        filter: "none",
+        fullWebp: webp,
+        thumbWebp: idx === 0 && meta.thumb ? meta.thumb : webp
+      };
     }));
 
     renderDraftPages();
