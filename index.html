@@ -60,7 +60,6 @@
     /* Controls */
     .controls { max-width: 960px; margin: 14px auto 0; padding: 0 16px; }
 
-    /* Segmented Tabs: Todos / Salgados / Doces */
     .side-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr 1fr;
@@ -232,9 +231,9 @@
       box-shadow: 0 -4px 25px rgba(0,0,0,0.2);
     }
     @media (min-width: 640px) { .modal-box { border-radius: 20px; } }
-    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border); padding-bottom: 12px; gap: 10px; }
     .modal-header h2 { font-size: 1.15rem; }
-    .close-btn { background: var(--surface-alt); border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; }
+    .close-btn { background: var(--surface-alt); border: none; width: 34px; height: 34px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; flex-shrink: 0; }
 
     /* Form */
     .form-row { display: grid; grid-template-columns: 1fr 130px; gap: 10px; }
@@ -248,7 +247,7 @@
       font-size: 0.96rem;
       background: var(--bg);
     }
-    .field textarea { min-height: 85px; resize: vertical; }
+    .field textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
 
     .radio-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .radio-card {
@@ -381,19 +380,80 @@
     }
     .notes-box {
       background: var(--surface-alt);
-      padding: 14px;
+      padding: 15px;
       border-radius: 12px;
       margin-top: 14px;
       white-space: pre-wrap;
-      line-height: 1.5;
-      font-size: 0.95rem;
+      line-height: 1.55;
+      font-size: 0.96rem;
     }
-    .viewer-footer { display: flex; gap: 10px; margin-top: 18px; }
-    .btn-secondary { flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; cursor: pointer; }
-    .btn-danger { padding: 12px 16px; border-radius: 10px; border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); font-weight: 600; cursor: pointer; }
+    .viewer-footer { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+    .btn-secondary { flex: 1; min-width: 110px; padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-weight: 600; cursor: pointer; }
+    .btn-print { flex: 1; min-width: 130px; padding: 12px; border-radius: 10px; border: 1px solid #fed7aa; background: #fff7ed; color: #9a3412; font-weight: 700; cursor: pointer; }
+    .btn-danger { padding: 12px 15px; border-radius: 10px; border: 1px solid #fecaca; background: #fef2f2; color: var(--danger); font-weight: 600; cursor: pointer; }
+
+    /* Print Options Bar */
+    .print-options {
+      background: #fff7ed;
+      border: 1px solid #fed7aa;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 12px;
+      display: none;
+    }
+    .print-options.open { display: block; }
+    .print-grid { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+    @media (min-width: 540px) { .print-grid { grid-template-columns: 1fr 1fr 1fr; } }
 
     .loader { text-align: center; padding: 40px 20px; color: var(--text-muted); }
     .empty-state { text-align: center; padding: 50px 20px; color: var(--text-muted); }
+
+    /* ==========================================
+       FOLHA DE IMPRESSÃO A4 (OCULTA NA TELA)
+       ========================================== */
+    #printSheet { display: none; }
+
+    @media print {
+      body * { visibility: hidden; }
+      body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+      #printSheet, #printSheet * { visibility: visible; }
+      #printSheet {
+        display: block !important;
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 12mm 15mm;
+        color: #111;
+        background: #fff;
+      }
+      .ps-header {
+        border-bottom: 2px solid #7c2d12;
+        padding-bottom: 8px;
+        margin-bottom: 14px;
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-end;
+      }
+      .ps-meta { font-size: 9.5pt; font-weight: 700; color: #7c2d12; text-transform: uppercase; margin-bottom: 4px; }
+      .ps-title { font-size: 20pt; font-weight: 800; color: #000; line-height: 1.15; }
+      .ps-notes {
+        font-size: 11.5pt;
+        line-height: 1.6;
+        white-space: pre-wrap;
+        margin-bottom: 16px;
+        font-family: Georgia, "Times New Roman", serif;
+      }
+      .ps-images { display: flex; flex-direction: column; gap: 14px; }
+      .ps-images img {
+        max-width: 100%;
+        max-height: 235mm;
+        object-fit: contain;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        page-break-inside: avoid;
+      }
+    }
   </style>
 </head>
 <body>
@@ -500,8 +560,8 @@
     </div>
 
     <div class="field">
-      <label>Anotações / Ingredientes Digitados (Opcional)</label>
-      <textarea id="recNotes" placeholder="Ex: Forno 200°C por 35 min, observações da ficha..."></textarea>
+      <label>Texto Transcrito / Ingredientes & Modo de Preparo (Opcional)</label>
+      <textarea id="recNotes" placeholder="Cole aqui o texto transcrito via Google Lens/Gemini ou suas anotações para busca e impressão..."></textarea>
     </div>
 
     <button class="btn-primary" id="saveBtn" onclick="saveRecipe()">Salvar no Caderno</button>
@@ -552,8 +612,19 @@
     <div id="viewNotes" class="notes-box" style="display:none;"></div>
 
     <div class="viewer-footer">
-      <button class="btn-secondary" id="editRecipeBtn">✏️ Editar Receita</button>
-      <button class="btn-danger" id="deleteRecipeBtn">🗑️ Excluir</button>
+      <button class="btn-secondary" id="editRecipeBtn">✏️ Editar</button>
+      <button class="btn-print" onclick="window.togglePrintMenu()">🖨️ Imprimir / PDF</button>
+      <button class="btn-danger" id="deleteRecipeBtn">🗑️</button>
+    </div>
+
+    <!-- Opções de Impressão A4 -->
+    <div class="print-options" id="printOptionsBox">
+      <div style="font-size:0.84rem; font-weight:700; color:#7c2d12;">Escolha o formato da ficha A4 para imprimir ou salvar em PDF:</div>
+      <div class="print-grid">
+        <button class="tool-chip" onclick="window.printRecipeSheet('both')">📄 Foto + Texto</button>
+        <button class="tool-chip" onclick="window.printRecipeSheet('text')">📝 Só Texto Editado</button>
+        <button class="tool-chip" onclick="window.printRecipeSheet('image')">🖼️ Só Folha Escaneada</button>
+      </div>
     </div>
   </div>
 </div>
@@ -575,6 +646,9 @@
     </label>
   </div>
 </div>
+
+<!-- Área dedicada à Impressão A4 -->
+<div id="printSheet"></div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -642,10 +716,11 @@
   let selectedCategory = "Todas";
   let sortByNumber = false;
   let formBookSide = "Salgado";
-  let draftPages = []; // { origImg, workingImg, rotation, filter, fullWebp, thumbWebp }
+  let draftPages = [];
   let editingId = null;
   let currentZoom = 1;
   let wakeLock = null;
+  let viewingRecipe = null; // { meta, pages }
 
   const categoriesList = [
     "Todas", "Pães & Fermentação", "Massas & Tortas", "Salgados & Lanches",
@@ -880,36 +955,30 @@
     renderDraftPages();
   };
 
-  // ==========================================
-  // FERRAMENTA DE RECORTE PERSPECTIVA (4 CANTOS)
-  // ==========================================
+  // Ferramenta de Recorte (4 Cantos)
   let cropPageIdx = null;
-  let cropCorners = []; // [TL, TR, BR, BL] em coordenadas normalizadas (0..1)
+  let cropCorners = [];
   let draggingCorner = -1;
   const cropCanvas = document.getElementById("cropCanvas");
   const cropCtx = cropCanvas.getContext("2d");
 
   window.openCropper = (idx) => {
     cropPageIdx = idx;
-    const p = draftPages[idx];
-    const img = p.origImg;
-
-    // Ajusta canvas proporcional à imagem original
+    const img = draftPages[idx].origImg;
     const maxDim = 900;
     const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
     cropCanvas.width = Math.round(img.width * scale);
     cropCanvas.height = Math.round(img.height * scale);
-
     window.resetCropCorners();
     document.getElementById("cropModal").classList.add("open");
   };
 
   window.resetCropCorners = () => {
     cropCorners = [
-      { x: 0.08, y: 0.08 }, // Superior Esquerdo
-      { x: 0.92, y: 0.08 }, // Superior Direito
-      { x: 0.92, y: 0.92 }, // Inferior Direito
-      { x: 0.08, y: 0.92 }  // Inferior Esquerdo
+      { x: 0.08, y: 0.08 },
+      { x: 0.92, y: 0.08 },
+      { x: 0.92, y: 0.92 },
+      { x: 0.08, y: 0.92 }
     ];
     drawCropOverlay();
   };
@@ -928,7 +997,6 @@
     cropCtx.clearRect(0, 0, w, h);
     cropCtx.drawImage(img, 0, 0, w, h);
 
-    // Máscara escura externa
     cropCtx.save();
     cropCtx.fillStyle = "rgba(0, 0, 0, 0.55)";
     cropCtx.beginPath();
@@ -941,7 +1009,6 @@
     cropCtx.fill("evenodd");
     cropCtx.restore();
 
-    // Borda azul da seleção
     cropCtx.strokeStyle = "#3b82f6";
     cropCtx.lineWidth = Math.max(3, w * 0.005);
     cropCtx.beginPath();
@@ -952,7 +1019,6 @@
     cropCtx.closePath();
     cropCtx.stroke();
 
-    // Alças dos 4 cantos
     const r = Math.max(14, w * 0.024);
     cropCorners.forEach((c) => {
       cropCtx.beginPath();
@@ -1001,7 +1067,6 @@
   cropCanvas.addEventListener("touchmove", onCropMove, { passive: false });
   cropCanvas.addEventListener("touchend", onCropUp);
 
-  // Transformação de Perspectiva (Warping Homográfico) para endireitar a folha
   window.applyCrop = async () => {
     if (cropPageIdx === null) return;
     const p = draftPages[cropPageIdx];
@@ -1032,7 +1097,6 @@
     const dstImgData = dCtx.createImageData(outW, outH);
     const dstData = dstImgData.data;
 
-    // Interpolação bilinear mapeando o quadrilátero para retângulo perfeito
     for (let y = 0; y < outH; y++) {
       const v = y / (outH - 1 || 1);
       const lx = srcPts[0].x + (srcPts[3].x - srcPts[0].x) * v;
@@ -1125,6 +1189,7 @@
     if (!meta) return;
 
     currentZoom = 1;
+    document.getElementById("printOptionsBox").classList.remove("open");
     const sideText = meta.bookSide === "Doce" ? "🍰 Doce (Trás → Frente)" : "🧂 Salgado (Frente → Trás)";
     const numText = meta.bookNumber ? ` • Receita #${meta.bookNumber}` : "";
     document.getElementById("viewCat").textContent = `${sideText}${numText} • ${meta.category}`;
@@ -1149,6 +1214,8 @@
       if (pages.length > 0) await cacheSet(id, pages);
     }
 
+    viewingRecipe = { meta, pages: pages || [] };
+
     if (!pages || pages.length === 0) {
       contentEl.innerHTML = `<p style="color:var(--text-muted); text-align:center; padding:20px;">Esta receita possui apenas anotações em texto.</p>`;
     } else {
@@ -1167,6 +1234,40 @@
   window.closeViewModal = () => {
     document.getElementById("viewModal").classList.remove("open");
     if (wakeLock) { wakeLock.release(); wakeLock = null; updateWakeBtn(); }
+  };
+
+  window.togglePrintMenu = () => {
+    document.getElementById("printOptionsBox").classList.toggle("open");
+  };
+
+  // Monta Ficha A4 e chama impressão do navegador
+  window.printRecipeSheet = (mode) => {
+    if (!viewingRecipe) return;
+    const { meta, pages } = viewingRecipe;
+    const sheet = document.getElementById("printSheet");
+
+    const sideLabel = meta.bookSide === "Doce" ? "Doces" : "Salgados";
+    const numLabel = meta.bookNumber ? ` • Receita #${meta.bookNumber}` : "";
+    const showText = (mode === "both" || mode === "text") && meta.notes;
+    const showImages = (mode === "both" || mode === "image") && pages.length > 0;
+
+    if (mode === "text" && !meta.notes) {
+      return alert("Esta receita ainda não possui texto digitado. Use 'Foto + Texto' ou 'Só Folha Escaneada'.");
+    }
+
+    sheet.innerHTML = `
+      <div class="ps-header">
+        <div>
+          <div class="ps-meta">Caderno de Receitas • ${sideLabel}${numLabel} • ${meta.category}</div>
+          <div class="ps-title">${meta.title}</div>
+        </div>
+        <div style="font-size:8.5pt; color:#666;">${new Date().toLocaleDateString('pt-BR')}</div>
+      </div>
+      ${showText ? `<div class="ps-notes">${meta.notes.replace(/</g, "&lt;")}</div>` : ""}
+      ${showImages ? `<div class="ps-images">${pages.map(src => `<img src="${src}" />`).join("")}</div>` : ""}
+    `;
+
+    setTimeout(() => window.print(), 150);
   };
 
   window.adjustZoom = (delta) => {
